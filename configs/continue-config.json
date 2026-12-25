@@ -1,24 +1,36 @@
 {
+  "name": "Hostlinku IDE Config",
+  "version": "0.2.0",
   "models": [
     {
-      "title": "Claude Sonnet 4.6 (Hostlinku)",
+      "title": "Claude Sonnet 5.5 (Hostlinku)",
       "provider": "openai",
-      "model": "claude-sonnet-4-6",
+      "model": "claude-sonnet-5-5",
       "apiBase": "https://api.hostlinku.com/v1",
       "apiKey": "sk-your-api-key",
       "roles": ["chat", "edit", "apply"],
-      "contextLength": 1000000,
-      "completionOptions": {
+      "defaultCompletionOptions": {
         "maxTokens": 32000
       }
     },
     {
-      "title": "GPT-5.5 (Hostlinku)",
+      "title": "GPT-6.3 Astra (Hostlinku)",
       "provider": "openai",
-      "model": "gpt-5-5",
+      "model": "gpt-6-3-astra",
       "apiBase": "https://api.hostlinku.com/v1",
       "apiKey": "sk-your-api-key",
       "roles": ["chat", "edit", "apply"]
+    },
+    {
+      "title": "DeepSeek V4.1 Flash (Hostlinku Dedicated)",
+      "provider": "openai",
+      "model": "deepseek-v4-1-flash",
+      "apiBase": "https://api.hostlinku.com/v1",
+      "apiKey": "sk-your-api-key",
+      "roles": ["chat", "edit", "apply"],
+      "defaultCompletionOptions": {
+        "maxTokens": 64000
+      }
     }
   ]
 }

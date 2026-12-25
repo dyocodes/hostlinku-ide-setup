@@ -1,9 +1,23 @@
 #!/usr/bin/env node
-// Verifies Hostlinku endpoints used by Cursor, Cline, Zed, Codex CLI, OpenCode, and Continue:
-//   1. GET /v1/models (free discovery for your key's Service Mode)
-//   2. POST /v1/chat/completions
-//   3. POST /v1/responses (stateless; used by Codex CLI)
-// Zero dependencies, Node >= 18.
+// Verifies Hostlinku IDE & coding-agent endpoints (zero dependencies, Node >= 18):
+//   1. GET /v1/models (free discovery; counts Dedicated vs Performance models)
+//   2. POST /v1/chat/completions (Cursor, Cline, Roo Code, Zed, OpenCode, Continue, Pi, OpenClaw, Hermes)
+//   3. POST /v1/responses (Codex CLI wire_api="responses", stateless)
+//   4. POST /v1beta/models/{model}:generateContent (optional with --gemini)
+//
+// Usage:
+//   HOSTLINKU_API_KEY=sk-... node scripts/verify-ide-endpoint.mjs --models-only   (free, no spend)
+//   HOSTLINKU_API_KEY=sk-... node scripts/verify-ide-endpoint.mjs                 (chat + responses)
+//   HOSTLINKU_API_KEY=sk-... node scripts/verify-ide-endpoint.mjs --gemini        (adds Gemini /v1beta check)
+
+const args = process.argv.slice(2);
+if (args.includes("--help") || args.includes("-h")) {
+  console.log(`Usage: HOSTLINKU_API_KEY=sk-... node scripts/verify-ide-endpoint.mjs [options]
+  --models-only   Check GET /v1/models only (free, no token charge)
+  --gemini        Also verify POST /v1beta/models/{geminiModel}:generateContent
+  --help, -h      Show this help`);
+  process.exit(0);
+}
 
 const apiKey = process.env.HOSTLINKU_API_KEY;
 if (!apiKey) {
@@ -11,27 +25,37 @@ if (!apiKey) {
   process.exit(1);
 }
 
+const modelsOnly = args.includes("--models-only");
+const checkGemini = args.includes("--gemini");
 const base = (process.env.HOSTLINKU_BASE_URL ?? "https://api.hostlinku.com")
   .replace(/\/+$/, "")
-  .replace(/\/v1$/, "");
-const model = process.env.HOSTLINKU_MODEL ?? "gpt-5-5";
+  .replace(/\/v1(?:beta)?$/, "");
+const model = process.env.HOSTLINKU_MODEL ?? "gpt-6-3-astra";
+const geminiModel = process.env.HOSTLINKU_GEMINI_MODEL ?? "gemini-4-hydrogen";
 const headers = {
   "Content-Type": "application/json",
   Authorization: `Bearer ${apiKey}`,
-  "User-Agent": "hostlinku-ide-setup/0.1.0",
+  "User-Agent": "hostlinku-ide-setup/0.2.0",
 };
 
-// 1. Model list
+// 1. Model discovery (free)
 const modelsRes = await fetch(`${base}/v1/models`, { headers });
 if (!modelsRes.ok) {
   console.error(`GET /v1/models failed HTTP ${modelsRes.status}: ${await modelsRes.text()}`);
   process.exit(1);
 }
 const modelsData = await modelsRes.json();
-const slugs = (modelsData.data ?? []).map((m) => m.id);
-console.log(`GET /v1/models OK: ${slugs.length} models (has ${model}: ${slugs.includes(model)})`);
+const items = modelsData.data ?? [];
+const dedicated = items.filter((m) => m.service_mode === "dedicated").length;
+const performance = items.filter((m) => m.service_mode === "performance").length;
+const slugs = items.map((m) => m.id);
+console.log(
+  `GET /v1/models OK: ${slugs.length} models (dedicated=${dedicated}, performance=${performance}, has ${model}: ${slugs.includes(model)})`
+);
 
-// 2. Chat Completions (Cursor, Cline OpenAI-compatible, Zed, OpenCode, Continue)
+if (modelsOnly) process.exit(0);
+
+// 2. Chat Completions
 const chatRes = await fetch(`${base}/v1/chat/completions`, {
   method: "POST",
   headers,
@@ -42,13 +66,16 @@ const chatRes = await fetch(`${base}/v1/chat/completions`, {
   }),
 });
 if (!chatRes.ok) {
-  console.error(`POST /v1/chat/completions failed HTTP ${chatRes.status}: ${await chatRes.text()}`);
+  console.error(`POST /v1/chat/completions failed HTTP ${chatRes.status} (x-request-id=${chatRes.headers.get("x-request-id") ?? "-"}): ${await chatRes.text()}`);
   process.exit(1);
 }
 const chatData = await chatRes.json();
-console.log("POST /v1/chat/completions OK:", chatData.choices?.[0]?.message?.content?.trim());
+console.log(
+  `POST /v1/chat/completions OK (x-request-id=${chatRes.headers.get("x-request-id") ?? "-"}):`,
+  chatData.choices?.[0]?.message?.content?.trim()
+);
 
-// 3. Responses API (Codex CLI wire_api="responses")
+// 3. Responses API (Codex CLI)
 const respRes = await fetch(`${base}/v1/responses`, {
   method: "POST",
   headers,
@@ -60,10 +87,39 @@ const respRes = await fetch(`${base}/v1/responses`, {
   }),
 });
 if (!respRes.ok) {
-  console.error(`POST /v1/responses failed HTTP ${respRes.status}: ${await respRes.text()}`);
+  console.error(`POST /v1/responses failed HTTP ${respRes.status} (x-request-id=${respRes.headers.get("x-request-id") ?? "-"}): ${await respRes.text()}`);
   process.exit(1);
 }
 const respData = await respRes.json();
 const msg = respData.output?.find((item) => item.type === "message");
 const text = msg?.content?.find((part) => part.type === "output_text")?.text ?? `(status: ${respData.status})`;
-console.log("POST /v1/responses OK:", text.trim());
+console.log(
+  `POST /v1/responses OK (x-request-id=${respRes.headers.get("x-request-id") ?? "-"}):`,
+  text.trim()
+);
+
+// 4. Optional Gemini Native check
+if (checkGemini) {
+  const gemRes = await fetch(`${base}/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+      "User-Agent": "hostlinku-ide-setup/0.2.0",
+    },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: "Reply with exactly two words: gemini ok." }] }],
+      generationConfig: { maxOutputTokens: 256 },
+    }),
+  });
+  if (!gemRes.ok) {
+    console.error(`POST /v1beta generateContent failed HTTP ${gemRes.status}: ${await gemRes.text()}`);
+    process.exit(1);
+  }
+  const gemData = await gemRes.json();
+  const gText = (gemData.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("");
+  console.log(
+    `POST /v1beta/${geminiModel}:generateContent OK (x-request-id=${gemRes.headers.get("x-request-id") ?? "-"}):`,
+    gText.trim()
+  );
+}

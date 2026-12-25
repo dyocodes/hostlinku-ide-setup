@@ -5,8 +5,8 @@
         "api_url": "https://api.hostlinku.com/v1",
         "available_models": [
           {
-            "name": "claude-sonnet-4-6",
-            "display_name": "Claude Sonnet 4.6 (Hostlinku)",
+            "name": "claude-sonnet-5-5",
+            "display_name": "Claude Sonnet 5.5 (Hostlinku)",
             "max_tokens": 1000000,
             "capabilities": {
               "tools": true,
@@ -15,9 +15,9 @@
             }
           },
           {
-            "name": "gpt-5-5",
-            "display_name": "GPT-5.5 (Hostlinku)",
-            "max_tokens": 1000000,
+            "name": "gpt-6-3-astra",
+            "display_name": "GPT-6.3 Astra (Hostlinku)",
+            "max_tokens": 1050000,
             "capabilities": {
               "tools": true,
               "images": true,
@@ -26,11 +26,12 @@
           },
           {
             "name": "deepseek-v4-1-flash",
-            "display_name": "DeepSeek V4 Flash (Hostlinku)",
-            "max_tokens": 1000000,
+            "display_name": "DeepSeek V4.1 Flash (Hostlinku Dedicated)",
+            "max_tokens": 1048576,
             "capabilities": {
               "tools": true,
-              "images": false
+              "images": true,
+              "parallel_tool_calls": true
             }
           }
         ]
@@ -40,7 +41,7 @@
   "agent": {
     "default_model": {
       "provider": "hostlinku",
-      "model": "claude-sonnet-4-6"
+      "model": "deepseek-v4-1-flash"
     }
   }
 }

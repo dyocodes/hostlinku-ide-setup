@@ -1,6 +1,5 @@
-model = "gpt-5-5"
+model = "gpt-6-3-astra"
 model_provider = "hostlinku"
-model_reasoning_effort = "medium"
 
 [model_providers.hostlinku]
 name = "Hostlinku"
